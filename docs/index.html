@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RoseCut — Parallel Bayesian Rose-Tree Clustering</title>
+    <meta
+      name="description"
+      content="Interactive examples and benchmarks for RoseCut: parallel Bayesian hierarchical clustering on sparse graphs with exact O(N) optimal tree cuts in Rust + Python."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      crossorigin="anonymous"
+    />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+      crossorigin="anonymous"
+    ></script>
+    <link rel="stylesheet" href="./styles.css?v=15" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="nav-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark">RC</span>
+          <span>RoseCut</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#contraction">Contraction</a>
+          <a href="#models">Models</a>
+          <a href="#cuts">Tree Cuts</a>
+          <a href="#maps">2D Maps</a>
+          <a href="#benchmarks">Benchmarks</a>
+          <a
+            class="nav-cta"
+            href="https://github.com/Ludvins/RoseCut"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub ↗
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container">
+          <div class="hero-eyebrow">
+            Rust Core · PyO3 Bindings · Exact
+            <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> Cuts
+          </div>
+          <h1>Parallel Bayesian rose-tree clustering for any graph.</h1>
+          <p class="hero-lead">
+            <strong>RoseCut</strong> contracts sparse neighborhood graphs in at most
+            <span class="math" data-tex="\lceil \log_2 N \rceil">⌈log<sub>2</sub> <i>N</i>⌉</span>
+            parallel rounds and stores a compact rose tree with zero raw feature matrices retained.
+            Both graph contraction and the exact
+            <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span>
+            dynamic-programming tree cut run live in your browser at 60 fps.
+          </p>
+
+          <div class="hero-actions">
+            <div class="install-box">
+              <code id="install-cmd">pip install "git+https://github.com/Ludvins/RoseCut.git"</code>
+              <button class="btn btn-copy" id="copy-install-btn" type="button">Copy</button>
+            </div>
+            <a
+              class="btn btn-primary"
+              href="https://github.com/Ludvins/RoseCut"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View Repository
+            </a>
+            <a class="btn" href="#maps">Explore 2D Maps</a>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <div class="stat-value">596×</div>
+              <div class="stat-label">
+                Faster than same-engine Rust global greedy BHC on 50k × 16 k-NN (NIG, 8 threads)
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">
+                <span class="math" data-tex="\le \lceil \log_2 N \rceil">≤ ⌈log<sub>2</sub> <i>N</i>⌉</span>
+              </div>
+              <div class="stat-label">
+                Guaranteed parallel contraction rounds in default <span class="mono">rosecut</span> mode (<span class="math" data-tex="t = 0"><i>t</i> = 0</span>)
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">~31 ms</div>
+              <div class="stat-label">
+                Exact <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> re-cut latency
+                on a 2,000,000-pixel hierarchy
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">5 Models</div>
+              <div class="stat-label">
+                NIG, Gaussian, Dirichlet-Multinomial, Beta-Bernoulli &amp; Composite
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 1: Contraction & Rose Tree Explorer -->
+      <section class="section" id="contraction">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">01 · Parallel Contraction</div>
+              <h2>Round-by-Round Rose-Tree Explorer</h2>
+              <p class="section-desc">
+                Tune all hyperparameters live — concentration
+                <span class="math" data-tex="\alpha"><i>α</i></span>, merge threshold
+                <span class="math" data-tex="t"><i>t</i></span>, within-region variance
+                <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span>, mean prior
+                variance <span class="math" data-tex="\tau^2"><i>τ</i><sup>2</sup></span>, and prior
+                mean <span class="math" data-tex="\mu_0"><i>μ</i><sub>0</sub></span> — compare
+                <strong>RoseCut</strong> (<span class="math" data-tex="t = 0"><i>t</i> = 0</span>
+                for <span class="math" data-tex="\le \lceil \log_2 N \rceil">≤ ⌈log<sub>2</sub> <i>N</i>⌉</span>
+                rounds, or <span class="math" data-tex="t > 0"><i>t</i> &gt; 0</span> warm-start)
+                against <strong>Global Greedy</strong> BHC, and step round by round from leaves to root.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="control-group" id="c-preset-pills">
+                <span class="control-label">Example:</span>
+              </div>
+              <div class="control-group" id="c-mode-pills">
+                <span class="control-label">Mode:</span>
+              </div>
+            </div>
+
+            <div class="param-grid-5">
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Scale <span class="math" data-tex="\alpha"><i>α</i></span></span>
+                    <span class="param-val" id="c-alpha-val">1.00</span>
+                  </div>
+                  <input
+                    id="c-alpha-slider"
+                    type="range"
+                    min="-14"
+                    max="8"
+                    value="0"
+                    step="0.25"
+                  />
+                </div>
+                <div class="param-help">
+                  Dirichlet process split penalty.
+                </div>
+              </div>
+
+              <div class="param-card" id="c-thresh-card">
+                <div>
+                  <div class="param-head">
+                    <span>Threshold <span class="math" data-tex="t"><i>t</i></span></span>
+                    <span class="param-val" id="c-thresh-val">0.00</span>
+                  </div>
+                  <input
+                    id="c-thresh-slider"
+                    type="range"
+                    min="0"
+                    max="0.95"
+                    value="0"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help" id="c-thresh-help">
+                  Unconditional (<span class="math" data-tex="t = 0"><i>t</i> = 0</span>): <span class="math" data-tex="\le \lceil \log_2 N \rceil">≤ ⌈log<sub>2</sub> <i>N</i>⌉</span> rounds.
+                </div>
+              </div>
+
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Noise var <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span></span>
+                    <span class="param-val" id="c-var-val">1.00</span>
+                  </div>
+                  <input
+                    id="c-var-slider"
+                    type="range"
+                    min="-1.0"
+                    max="1.2"
+                    value="0"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help">
+                  Within-region observation noise variance.
+                </div>
+              </div>
+
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Prior var <span class="math" data-tex="\tau^2"><i>τ</i><sup>2</sup></span></span>
+                    <span class="param-val" id="c-pvar-val">144</span>
+                  </div>
+                  <input
+                    id="c-pvar-slider"
+                    type="range"
+                    min="0"
+                    max="2.7"
+                    value="2.15836"
+                    step="0.04"
+                  />
+                </div>
+                <div class="param-help">
+                  Prior spread of cluster means.
+                </div>
+              </div>
+
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Prior mean <span class="math" data-tex="\mu_0"><i>μ</i><sub>0</sub></span></span>
+                    <span class="param-val" id="c-mu0-val">0.0</span>
+                  </div>
+                  <input
+                    id="c-mu0-slider"
+                    type="range"
+                    min="-6.0"
+                    max="6.0"
+                    value="0"
+                    step="0.2"
+                  />
+                </div>
+                <div class="param-help">
+                  Center of Gaussian prior on cluster means.
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar" style="margin-bottom: 0.75rem">
+              <div class="control-group" style="flex: 1 1 360px">
+                <div class="step-buttons">
+                  <button class="btn btn-sm" id="c-prev" type="button">Prev</button>
+                  <button class="btn btn-sm btn-primary" id="c-play" type="button">
+                    ▶ Watch Build → Cut
+                  </button>
+                  <button class="btn btn-sm" id="c-next" type="button">Next</button>
+                </div>
+                <input
+                  id="c-step-slider"
+                  type="range"
+                  min="0"
+                  max="7"
+                  value="7"
+                  step="1"
+                  style="flex: 1; min-width: 120px; max-width: 210px"
+                />
+                <span id="c-step-caption" style="font-size: 0.82rem; color: var(--muted)"></span>
+              </div>
+
+              <div class="control-group">
+                <div class="phase-jumps" id="c-phase-jumps">
+                  <button class="btn btn-sm" data-c-jump="setup" type="button">Setup</button>
+                  <button class="btn btn-sm" data-c-jump="build" type="button">Build</button>
+                  <button class="btn btn-sm" data-c-jump="cut_dp" type="button">DP Score</button>
+                  <button class="btn btn-sm" data-c-jump="cut_final" type="button">Final Cut</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="phase-banner" id="c-phase-banner">
+              <div class="phase-banner-main">
+                <span class="phase-badge cut" id="c-phase-badge">Phase 2 · Cut</span>
+                <span class="phase-title" id="c-phase-title"></span>
+              </div>
+              <div class="phase-desc" id="c-phase-desc"></div>
+            </div>
+
+            <div class="canvas-frame">
+              <svg id="c-tree-svg" viewBox="0 0 980 435" role="img" aria-label="Rose tree"></svg>
+            </div>
+
+            <div class="tree-legend" id="c-legend"></div>
+
+            <div class="note-box" id="c-note" style="margin-top: 0.9rem"></div>
+            <div class="metrics-strip" id="c-metrics"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Conjugate Model Gallery -->
+      <section class="section" id="models">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">02 · Conjugate Likelihood Families</div>
+              <h2>Five Exact Models, One Rust Engine</h2>
+              <p class="section-desc">
+                Every merge score in RoseCut is computed from a cluster’s exact Bayesian marginal
+                likelihood <span class="math" data-tex="p(X_c)"><i>p</i>(<i>X</i><sub><i>c</i></sub>)</span>.
+                Choose the likelihood family matching your data type — continuous, isotropic, counts,
+                binary indicators, or mixed modalities — and the exact same parallel contraction engine
+                and <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> DP cut work identically.
+              </p>
+            </div>
+          </div>
+
+          <div class="compare-card explain-card">
+            <div class="compare-head">
+              <h3>How a Conjugate Model Scores Every Merge</h3>
+              <span class="phase-badge cut">Exact Integral · O(D) Merge</span>
+            </div>
+            <div class="compare-math">
+              <span
+                class="math"
+                data-tex="p(X_c) = \int p(X_c \mid \theta)\,p(\theta)\,d\theta,\qquad W_c = \log \alpha + \log \Gamma(n_c) + \log p(X_c),\qquad S_{A \cup B} = S_A + S_B"
+              ><i>p</i>(<i>X</i><sub><i>c</i></sub>) = ∫ <i>p</i>(<i>X</i><sub><i>c</i></sub> | <i>θ</i>) <i>p</i>(<i>θ</i>) <i>dθ</i>,   <i>W</i><sub><i>c</i></sub> = log <i>α</i> + log Γ(<i>n</i><sub><i>c</i></sub>) + log <i>p</i>(<i>X</i><sub><i>c</i></sub>),   <i>S</i><sub><i>A</i>∪<i>B</i></sub> = <i>S</i><sub><i>A</i></sub> + <i>S</i><sub><i>B</i></sub></span>
+            </div>
+            <div class="explain-steps">
+              <div class="explain-step">
+                <div class="explain-step-title">
+                  1. Marginal likelihood = built-in Occam’s razor
+                </div>
+                <p>
+                  Instead of fitting one point parameter <span class="math" data-tex="\hat{\theta}"><i>θ̂</i></span> per
+                  cluster (which always prefers splitting), RoseCut integrates <span class="math" data-tex="\theta"><i>θ</i></span> out
+                  analytically. Merging <span class="math" data-tex="A"><i>A</i></span> and <span class="math" data-tex="B"><i>B</i></span>
+                  raises the score only when one shared parameter explains both well.
+                </p>
+              </div>
+              <div class="explain-step">
+                <div class="explain-step-title">
+                  2. Why conjugate priors are fast (<span class="math" data-tex="\mathcal{O}(D)">O(<i>D</i>)</span>)
+                </div>
+                <p>
+                  With a conjugate prior <span class="math" data-tex="p(\theta)"><i>p</i>(<i>θ</i>)</span>, any cluster of
+                  10 or 100,000 samples compresses into a tiny vector of <strong>additive sufficient statistics</strong>
+                  <span class="math" data-tex="S_c"><i>S</i><sub><i>c</i></sub></span> (sums, squared sums, or counts).
+                  Scoring <span class="math" data-tex="A \cup B"><i>A</i> ∪ <i>B</i></span> just adds
+                  <span class="math" data-tex="S_A + S_B"><i>S</i><sub><i>A</i></sub> + <i>S</i><sub><i>B</i></sub></span> without touching raw rows.
+                </p>
+              </div>
+              <div class="explain-step">
+                <div class="explain-step-title">3. Pick the family matching your columns</div>
+                <p>
+                  Click each model tab below to inspect its prior, exact log marginal likelihood, symbol definitions,
+                  and clustering behavior: <strong>NIG</strong> (default general continuous),
+                  <strong>Gaussian</strong> (fastest isotropic), <strong>DirichletMultinomial</strong> (counts),
+                  <strong>BetaBernoulli</strong> (binary), or <strong>Composite</strong> (mixed).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="control-group" id="g-model-pills"></div>
+            </div>
+
+            <div class="model-explain" id="g-model-info">
+              <div class="compare-head">
+                <h3 id="g-model-name">NIG (Diagonal Normal-Inverse-Gamma)</h3>
+                <span class="phase-badge cut" id="g-model-badge">Default · Adaptive Variance</span>
+              </div>
+              <div class="model-formulas">
+                <div class="model-formula-box">
+                  <div class="model-formula-label">Generative Model (Prior &amp; Likelihood)</div>
+                  <div class="compare-math"><span class="math" id="g-gen-math"></span></div>
+                </div>
+                <div class="model-formula-box">
+                  <div class="model-formula-label">Exact Log Marginal Likelihood</div>
+                  <div class="compare-math"><span class="math" id="g-marg-math"></span></div>
+                </div>
+              </div>
+              <div class="model-symbols" id="g-symbols-text"></div>
+              <div class="explain-steps">
+                <div class="explain-step">
+                  <div class="explain-step-title">What It Models &amp; Hyperparameters</div>
+                  <p id="g-stats-text"></p>
+                </div>
+                <div class="explain-step">
+                  <div class="explain-step-title">How It Decides to Merge vs. Split</div>
+                  <p id="g-effect-text"></p>
+                </div>
+                <div class="explain-step">
+                  <div class="explain-step-title">When to Use It &amp; Plot Guide</div>
+                  <p id="g-plot-text"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="canvas-frame">
+                <svg
+                  id="g-viz-svg"
+                  viewBox="0 0 540 340"
+                  role="img"
+                  aria-label="Conjugate model clustering output"
+                ></svg>
+              </div>
+              <div class="code-card">
+                <div class="code-header">
+                  <span id="g-code-title">Python</span>
+                  <button class="btn btn-copy" id="g-copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code id="g-code-body"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Multi-Scale Tabular k-NN Cut Playground -->
+      <section class="section" id="cuts">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">03 · Multi-Scale Exact Cuts</div>
+              <h2>Heteroscedastic k-NN Cut Playground</h2>
+              <p class="section-desc">
+                One tight island (<span class="math" data-tex="\sigma = 0.14"><i>σ</i> = 0.14</span>),
+                two medium clusters (<span class="math" data-tex="\sigma = 0.36"><i>σ</i> = 0.36</span>),
+                and one diffuse cloud (<span class="math" data-tex="\sigma = 1.05"><i>σ</i> = 1.05</span>)
+                linked into a single 12-NN tree. Compare adaptive <strong>NIG</strong> against
+                fixed-variance <strong>Gaussian</strong>, or scrub the <strong>Cut Path</strong> to
+                move from <span class="math" data-tex="K = 1 \to 240"><i>K</i> = 1 → 240</span>
+                clusters without refitting.
+              </p>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="compare-card">
+              <div class="compare-head">
+                <h3>NIG (Diagonal Normal-Inverse-Gamma)</h3>
+                <span class="phase-badge cut">Default · Adaptive Variance</span>
+              </div>
+              <div class="compare-math">
+                <span
+                  class="math"
+                  data-tex="\sigma_{c,j}^2 \sim \mathrm{InvGamma}(a_0, b_{0,j}),\quad \mu_{c,j} \mid \sigma_{c,j}^2 \sim \mathcal{N}\!\left(\mu_{0,j}, \frac{\sigma_{c,j}^2}{\kappa_0}\right),\quad x_{ij} \sim \mathcal{N}(\mu_{c,j}, \sigma_{c,j}^2)"
+                ><i>σ</i><sub><i>c</i>,<i>j</i></sub><sup>2</sup> ~ InvGamma(<i>a</i><sub>0</sub>, <i>b</i><sub>0,<i>j</i></sub>), <i>μ</i><sub><i>c</i>,<i>j</i></sub> | <i>σ</i><sub><i>c</i>,<i>j</i></sub><sup>2</sup> ~ N(<i>μ</i><sub>0,<i>j</i></sub>, <i>σ</i><sub><i>c</i>,<i>j</i></sub><sup>2</sup> / <i>κ</i><sub>0</sub>), <i>x</i><sub><i>ij</i></sub> ~ N(<i>μ</i><sub><i>c</i>,<i>j</i></sub>, <i>σ</i><sub><i>c</i>,<i>j</i></sub><sup>2</sup>)</span>
+              </div>
+              <p class="compare-body">
+                Integrates out both the mean and per-feature variance analytically in closed form
+                (tracking <span class="math" data-tex="\sum x">∑<i>x</i></span> and
+                <span class="math" data-tex="\sum x^2">∑<i>x</i><sup>2</sup></span>), yielding a
+                Student-<i>t</i> predictive marginal. Each cluster infers its own spread, so a tight
+                island (<span class="math" data-tex="\sigma = 0.14"><i>σ</i> = 0.14</span>) and a
+                wide diffuse cloud (<span class="math" data-tex="\sigma = 1.05"><i>σ</i> = 1.05</span>)
+                are recovered cleanly together without tuning a noise variance.
+              </p>
+            </div>
+
+            <div class="compare-card">
+              <div class="compare-head">
+                <h3>Gaussian (Isotropic · Known Noise)</h3>
+                <span class="phase-badge cut-dp">Fastest · Fixed Variance</span>
+              </div>
+              <div class="compare-math">
+                <span
+                  class="math"
+                  data-tex="\mu_c \sim \mathcal{N}(\mu_0, \tau^2 I),\quad x_i \mid \mu_c \sim \mathcal{N}(\mu_c, \sigma^2 I)\quad (\text{one shared } \sigma^2)"
+                ><i>μ</i><sub><i>c</i></sub> ~ N(<i>μ</i><sub>0</sub>, <i>τ</i><sup>2</sup><i>I</i>), <i>x</i><sub><i>i</i></sub> | <i>μ</i><sub><i>c</i></sub> ~ N(<i>μ</i><sub><i>c</i></sub>, <i>σ</i><sup>2</sup><i>I</i>)</span>
+              </div>
+              <p class="compare-body">
+                Assumes every cluster and every feature shares the exact same known observation noise
+                variance <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span> (tracking
+                only <span class="math" data-tex="\sum x">∑<i>x</i></span> and
+                <span class="math" data-tex="\|\sum x\|^2">‖∑<i>x</i>‖<sup>2</sup></span>). Ideal for
+                uniformly scaled embeddings, but on heteroscedastic data one global
+                <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span> forces a trade-off:
+                small <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span> shatters
+                diffuse clouds, while large <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span>
+                merges tight neighbors.
+              </p>
+            </div>
+          </div>
+
+          <div class="compare-card explain-card">
+            <div class="compare-head">
+              <h3>
+                How Choosing <span class="math" data-tex="K"><i>K</i></span> Determines
+                <span class="math" data-tex="\log \alpha">log <i>α</i></span>
+              </h3>
+              <span class="phase-badge build">Exact DP · Binary Search</span>
+            </div>
+            <div class="compare-math">
+              <span
+                class="math"
+                data-tex="\max_{\text{cut }\mathcal{C}} \sum_{c \in \mathcal{C}} \bigl(\log \Gamma(n_c) + \log p(X_c) + \log \alpha\bigr) \;=\; \max_{\text{cut }\mathcal{C}} \Bigl(\sum_{c \in \mathcal{C}} \bigl(\log \Gamma(n_c) + \log p(X_c)\bigr) + |\mathcal{C}|\,\log \alpha\Bigr)"
+              >max<sub>cut C</sub> ∑<sub><i>c</i> ∈ C</sub> (log Γ(<i>n</i><sub><i>c</i></sub>) + log <i>p</i>(<i>X</i><sub><i>c</i></sub>) + log <i>α</i>) = max<sub>cut C</sub> (∑<sub><i>c</i> ∈ C</sub> (log Γ(<i>n</i><sub><i>c</i></sub>) + log <i>p</i>(<i>X</i><sub><i>c</i></sub>)) + |C| log <i>α</i>)</span>
+            </div>
+            <div class="explain-steps">
+              <div class="explain-step">
+                <div class="explain-step-title">
+                  1. <span class="math" data-tex="\log \alpha">log <i>α</i></span> is the per-cluster price
+                </div>
+                <p>
+                  Under the Dirichlet Process (CRP) prior, each cluster <span class="math" data-tex="c \in \mathcal{C}"><i>c</i> ∈ C</span>
+                  of size <span class="math" data-tex="n_c"><i>n</i><sub><i>c</i></sub></span> has log weight
+                  <span class="math" data-tex="\log \Gamma(n_c) + \log p(X_c) + \log \alpha">log Γ(<i>n</i><sub><i>c</i></sub>) + log <i>p</i>(<i>X</i><sub><i>c</i></sub>) + log <i>α</i></span>.
+                  Because <span class="math" data-tex="\log \alpha">log <i>α</i></span> is constant per cluster, summing over all
+                  <span class="math" data-tex="K = |\mathcal{C}|"><i>K</i> = |C|</span> clusters pulls out
+                  <span class="math" data-tex="K \log \alpha"><i>K</i> log <i>α</i></span> — shifting every saved node by
+                  <span class="math" data-tex="\Delta = \log \alpha - \log \alpha_{\text{build}}"><i>Δ</i> = log <i>α</i> − log <i>α</i><sub>build</sub></span>
+                  in <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> without refitting.
+                </p>
+              </div>
+              <div class="explain-step">
+                <div class="explain-step-title">
+                  2. Monotone Cut Path <span class="math" data-tex="K(\log \alpha)"><i>K</i>(log <i>α</i>)</span>
+                </div>
+                <p>
+                  Sweeping <span class="math" data-tex="\log \alpha">log <i>α</i></span> from
+                  <span class="math" data-tex="-\infty \to +\infty">−∞ → +∞</span> increases the optimal cluster count
+                  monotonically as a step function from <span class="math" data-tex="K = 1"><i>K</i> = 1</span> (one root) to
+                  <span class="math" data-tex="K = N"><i>K</i> = <i>N</i></span> (all leaves). In practice, keep the Bayesian
+                  default <span class="math" data-tex="\alpha = 1"><i>α</i> = 1</span> (<span class="math" data-tex="\log \alpha = 0">log <i>α</i> = 0</span>),
+                  pick a wide plateau on the Cut Path, or specify <span class="math" data-tex="K"><i>K</i></span>.
+                </p>
+              </div>
+              <div class="explain-step">
+                <div class="explain-step-title">
+                  3. Inverting <span class="math" data-tex="K \mapsto \log \alpha"><i>K</i> ↦ log <i>α</i></span> (<span class="mono">cut_k</span>)
+                </div>
+                <p>
+                  Clicking a cluster count below (or calling <span class="mono">cut_k(K)</span>) runs exponential bracketing
+                  and binary search over <span class="math" data-tex="\log \alpha">log <i>α</i></span> using the
+                  <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> DP counter. Because a multi-way rose tree can
+                  split a parent into more than two children at once, the buttons below list the exact achievable plateaus on
+                  the current tree.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="control-group" id="t-model-pills">
+                <span class="control-label">Model:</span>
+              </div>
+              <div class="control-group" id="t-mode-pills">
+                <span class="control-label">Mode:</span>
+              </div>
+            </div>
+
+            <div class="param-grid">
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Cut scale <span class="math" data-tex="\log \alpha">log <i>α</i></span></span>
+                    <span class="param-val" id="t-alpha-val">0.0</span>
+                  </div>
+                  <input id="t-alpha-slider" type="range" min="-200" max="15" value="0" step="0.5" />
+                </div>
+                <div class="param-help">
+                  Moves along the <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> cut path without refitting.
+                </div>
+              </div>
+
+              <div class="param-card" id="t-thresh-card">
+                <div>
+                  <div class="param-head">
+                    <span>Threshold <span class="math" data-tex="t"><i>t</i></span></span>
+                    <span class="param-val" id="t-thresh-val">0.50</span>
+                  </div>
+                  <input
+                    id="t-thresh-slider"
+                    type="range"
+                    min="0"
+                    max="0.95"
+                    value="0.5"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help" id="t-thresh-help">
+                  Posterior <span class="math" data-tex="r > t"><i>r</i> &gt; <i>t</i></span> during build.
+                </div>
+              </div>
+
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span><span class="math" data-tex="k"><i>k</i></span>-NN neighbors <span class="math" data-tex="k"><i>k</i></span></span>
+                    <span class="param-val" id="t-k-val">12</span>
+                  </div>
+                  <input id="t-k-slider" type="range" min="3" max="24" value="12" step="1" />
+                </div>
+                <div class="param-help">
+                  Symmetric Euclidean neighbors (+ bridges).
+                </div>
+              </div>
+
+              <div class="param-card">
+                <div>
+                  <div class="param-head">
+                    <span>Prior mean <span class="math" data-tex="\mu_0"><i>μ</i><sub>0</sub></span></span>
+                    <span class="param-val" id="t-mu0-val">0.0</span>
+                  </div>
+                  <input
+                    id="t-mu0-slider"
+                    type="range"
+                    min="-3.0"
+                    max="3.0"
+                    value="0"
+                    step="0.1"
+                  />
+                </div>
+                <div class="param-help">
+                  Prior center <span class="math" data-tex="[\mu_0, \mu_0]">[<i>μ</i><sub>0</sub>, <i>μ</i><sub>0</sub>]</span> for cluster means.
+                </div>
+              </div>
+            </div>
+
+            <div class="param-grid-5">
+              <div class="param-card" id="t-kappa-card">
+                <div>
+                  <div class="param-head">
+                    <span>Precision <span class="math" data-tex="\kappa_0"><i>κ</i><sub>0</sub></span></span>
+                    <span class="param-val" id="t-kappa-val">0.010</span>
+                  </div>
+                  <input
+                    id="t-kappa-slider"
+                    type="range"
+                    min="-3"
+                    max="0.3"
+                    value="-2"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help" id="t-kappa-help">
+                  Mean shrinkage weight (NIG prior).
+                </div>
+              </div>
+
+              <div class="param-card" id="t-a0-card">
+                <div>
+                  <div class="param-head">
+                    <span>Shape <span class="math" data-tex="a_0"><i>a</i><sub>0</sub></span></span>
+                    <span class="param-val" id="t-a0-val">1.00</span>
+                  </div>
+                  <input
+                    id="t-a0-slider"
+                    type="range"
+                    min="-0.6"
+                    max="0.9"
+                    value="0"
+                    step="0.04"
+                  />
+                </div>
+                <div class="param-help" id="t-a0-help">
+                  Inv-Gamma shape strength on variances.
+                </div>
+              </div>
+
+              <div class="param-card" id="t-b0-card">
+                <div>
+                  <div class="param-head">
+                    <span>Scale <span class="math" data-tex="b_0"><i>b</i><sub>0</sub></span></span>
+                    <span class="param-val" id="t-b0-val">0.250</span>
+                  </div>
+                  <input
+                    id="t-b0-slider"
+                    type="range"
+                    min="-2.0"
+                    max="0.6"
+                    value="-0.60206"
+                    step="0.04"
+                  />
+                </div>
+                <div class="param-help" id="t-b0-help">
+                  Inv-Gamma scale setting cluster variance.
+                </div>
+              </div>
+
+              <div class="param-card" id="t-var-card">
+                <div>
+                  <div class="param-head">
+                    <span>Noise var <span class="math" data-tex="\sigma^2"><i>σ</i><sup>2</sup></span></span>
+                    <span class="param-val" id="t-var-val">0.080</span>
+                  </div>
+                  <input
+                    id="t-var-slider"
+                    type="range"
+                    min="-1.4"
+                    max="0.6"
+                    value="-1.09691"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help" id="t-var-help">
+                  Gaussian only (NIG infers variance).
+                </div>
+              </div>
+
+              <div class="param-card" id="t-pvar-card">
+                <div>
+                  <div class="param-head">
+                    <span>Prior var <span class="math" data-tex="\tau^2"><i>τ</i><sup>2</sup></span></span>
+                    <span class="param-val" id="t-pvar-val">15.0</span>
+                  </div>
+                  <input
+                    id="t-pvar-slider"
+                    type="range"
+                    min="0.0"
+                    max="2.3"
+                    value="1.17609"
+                    step="0.05"
+                  />
+                </div>
+                <div class="param-help" id="t-pvar-help">
+                  Gaussian only (NIG uses <span class="math" data-tex="\kappa_0"><i>κ</i><sub>0</sub></span>).
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar" style="margin-bottom: 0.9rem">
+              <div class="control-group">
+                <span class="control-label">Number of clusters cut:</span>
+                <div class="step-buttons" id="t-k-buttons"></div>
+              </div>
+              <div class="control-group">
+                <button class="btn btn-sm" id="t-reset" type="button">Reset defaults</button>
+              </div>
+            </div>
+
+            <div class="phase-banner" id="t-banner">
+              <div class="phase-banner-main">
+                <span class="phase-badge cut" id="t-badge">NIG · Adaptive</span>
+                <span class="phase-title" id="t-title"></span>
+              </div>
+              <div class="phase-desc" id="t-desc"></div>
+            </div>
+
+            <div class="two-col">
+              <div class="canvas-frame">
+                <svg
+                  id="t-scatter-svg"
+                  viewBox="0 0 560 400"
+                  role="img"
+                  aria-label="2D cluster scatter"
+                ></svg>
+              </div>
+              <div class="canvas-frame">
+                <svg
+                  id="t-path-svg"
+                  viewBox="0 0 430 400"
+                  role="img"
+                  aria-label="Concentration cut path"
+                ></svg>
+              </div>
+            </div>
+
+            <div class="metrics-strip" id="t-metrics"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: 2D Spatial Maps (Synthetic + Denmark) -->
+      <section class="section" id="maps">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">04 · Spatial Grids &amp; Masks</div>
+              <h2>2D Spatial Maps (<span class="mono">rc.fit_grid</span>)</h2>
+              <p class="section-desc">
+                Switch between a <strong>synthetic masked terrain</strong> (lake &amp; corner masks
+                assigned <span class="mono">-1</span>) and the
+                <strong>128 × 128 × 64 Denmark AlphaEarth crop</strong>
+                (<span class="math" data-tex="\sigma^2 = \tau^2 = 1"><i>σ</i><sup>2</sup> = <i>τ</i><sup>2</sup> = 1</span>).
+                Adjust <span class="math" data-tex="\log \alpha">log <i>α</i></span> or jump with
+                <span class="mono">cut_k</span> in real time.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="control-group" id="m-dataset-pills">
+                <span class="control-label">Map:</span>
+              </div>
+              <div class="control-group" id="m-mode-pills">
+                <span class="control-label">Mode:</span>
+              </div>
+              <div class="control-group" id="m-view-pills">
+                <span class="control-label">Overlay:</span>
+              </div>
+            </div>
+
+            <div class="slider-bar">
+              <div class="slider-card">
+                <div class="slider-top">
+                  <span>Live Cut <span class="math" data-tex="\log \alpha">log <i>α</i></span></span>
+                  <span class="slider-val" id="m-alpha-val">log α = 0.0</span>
+                </div>
+                <input id="m-alpha-slider" type="range" min="-2000" max="60" value="0" step="1" />
+              </div>
+              <div
+                class="slider-card"
+                style="display: flex; flex-direction: column; justify-content: center"
+              >
+                <div class="slider-top" style="margin-bottom: 0.45rem">
+                  <span>Exact <span class="mono">cut_k(n_clusters)</span></span>
+                  <button class="btn btn-sm" id="m-reset-alpha" type="button">
+                    <span class="math" data-tex="\alpha = 1.0"><i>α</i> = 1.0</span>
+                  </button>
+                </div>
+                <div class="step-buttons" id="m-k-buttons" style="flex-wrap: wrap"></div>
+              </div>
+            </div>
+
+            <div class="map-grid">
+              <div class="canvas-frame">
+                <canvas id="spatial-canvas" width="256" height="256"></canvas>
+              </div>
+              <div>
+                <div class="canvas-frame" style="margin-bottom: 0.9rem">
+                  <svg
+                    id="m-path-svg"
+                    viewBox="0 0 430 250"
+                    role="img"
+                    aria-label="Spatial cut path"
+                  ></svg>
+                </div>
+                <div class="note-box" id="m-note"></div>
+                <div class="metrics-strip" id="m-metrics"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Benchmarks -->
+      <section class="section" id="benchmarks">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">05 · Verified Speedups</div>
+              <h2>Same-Engine Global Greedy vs. RoseCut Parallel Contraction</h2>
+              <p class="section-desc">
+                Measured on Windows 11 (8 cores / 16 threads, <span class="mono">--release</span>).
+                Single-thread timings isolate pure algorithmic speedup over RoseCut's own Rust
+                global greedy BHC baseline; 8-thread timings add multicore scaling.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="control-group" id="b-tab-pills"></div>
+            </div>
+            <div class="canvas-frame">
+              <svg
+                id="b-chart-svg"
+                viewBox="0 0 920 340"
+                role="img"
+                aria-label="RoseCut benchmark chart"
+              ></svg>
+            </div>
+            <div class="note-box" id="b-note" style="margin-top: 0.9rem"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer">
+        <div>
+          <strong>RoseCut</strong> · MIT License ·
+          <a href="https://github.com/Ludvins/RoseCut" target="_blank" rel="noreferrer"
+            >github.com/Ludvins/RoseCut</a
+          >
+        </div>
+        <div>
+          Built with Rust, PyO3, and exact
+          <span class="math" data-tex="\mathcal{O}(N)">O(<i>N</i>)</span> browser tree cuts.
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./app.js?v=16"></script>
+  </body>
+</html>

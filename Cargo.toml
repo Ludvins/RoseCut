@@ -1,0 +1,28 @@
+[package]
+name = "rosecut"
+version = "0.1.0"
+edition = "2024"
+description = "Parallel Bayesian hierarchical clustering on sparse graphs with optimal tree cuts"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/Ludvins/RoseCut"
+keywords = ["clustering", "bayesian", "hierarchical", "graph", "parallel"]
+categories = ["algorithms", "science"]
+
+[lib]
+name = "_rosecut"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+python = ["dep:pyo3", "dep:numpy"]
+
+[dependencies]
+rayon = "1.12"
+pyo3 = { version = "0.30", optional = true }
+numpy = { version = "0.30", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
